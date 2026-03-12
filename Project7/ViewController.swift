@@ -143,23 +143,29 @@ class ViewController: UIViewController, UITableViewDelegate {
         search term: String,
         animating: Bool = true
     ) {
-        filteredPetitions.removeAll()
-        
         if term.isEmpty {
-            updatePetitionsTableView()
+            self.filteredPetitions = self.petitions
+            self.updatePetitionsTableView()
             return
         }
         
-        filteredPetitions = petitions.filter {
-            $0.title.localizedCaseInsensitiveContains(term) ||
-            $0.body.localizedCaseInsensitiveContains(term)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+    
+            let results = self.petitions.filter {
+                $0.title.localizedCaseInsensitiveContains(term) ||
+                $0.body.localizedCaseInsensitiveContains(term)
+            }
+            
+            var snapshot = NSDiffableDataSourceSnapshot<Section, Petition>()
+            snapshot.appendSections([.main])
+            snapshot.appendItems(results, toSection: .main)
+            
+            DispatchQueue.main.async {
+                self.filteredPetitions = results
+                self.petitionsDataSource.apply(snapshot, animatingDifferences: animating)
+            }
         }
-        
-        var snapshot = NSDiffableDataSourceSnapshot<Section, Petition>()
-        snapshot.appendSections([.main])
-        snapshot.appendItems(filteredPetitions, toSection: .main)
-        
-        petitionsDataSource.apply(snapshot, animatingDifferences: animating)
     }
     
     func configurePetitionsTableView() {
